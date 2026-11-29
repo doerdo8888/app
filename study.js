@@ -1,6 +1,8 @@
 /* 셀레나·코어 가정학습 (학생 앱)
  * 기록은 학습기록 시트의 Apps Script(EXEC)로 보내고, 학부모 리포트 '평가·사진' 탭에 함께 보여요.
  * 한 폰에 여러 학생을 저장해 두고 위쪽 이름을 눌러 바꿀 수 있어요(학부모 폰으로 형제가 같이 쓰기).
+ * 학원 노트북·탭: study.html?academy 로 한 번 열면 '학원 공용 기기'가 돼요. 한 명씩 로그인하고,
+ * 다 하면 로그아웃(10분 동안 안 쓰면 자동 로그아웃). 기록에는 '학원에서'가 붙어요. 끄려면 study.html?home
  */
 (function () {
   var EXEC = "https://script.google.com/macros/s/AKfycbwPLa2EWYStLN01mljUDwj8jUUSTUFtvwpiYW_OeP1ipQ6cTGHUBj2cIp2w_6bjF47Xyg/exec";
@@ -18,11 +20,23 @@
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var tt; function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
 
+  /* ---------- 학원 공용 기기 ---------- */
+  if (/[?&]academy\b/.test(location.search)) { set("stu_shared", 1); set("stu_accounts", []); }
+  if (/[?&]home\b/.test(location.search)) set("stu_shared", 0);
+  var shared = get("stu_shared", 0) === 1;
+  var idle = null;
+  function logout(msg) { set("stu_accounts", []); set("stu_cur", ""); H = null; tab = "home"; stack = []; start(); if (msg) toast(msg); }
+  function poke() {
+    if (!shared) return; clearTimeout(idle);
+    idle = setTimeout(function () { if (cur()) logout("10분 동안 안 써서 로그아웃했어요."); }, 10 * 60 * 1000);
+  }
+  if (shared) ["pointerdown", "keydown", "scroll"].forEach(function (ev) { window.addEventListener(ev, poke, { passive: true }); });
+
   /* ---------- 계정 (한 폰에 여러 학생) ---------- */
   function accounts() { return get("stu_accounts", []); }
   function cur() { var a = accounts(), k = get("stu_cur", ""); return a.filter(function (x) { return x.k === k; })[0] || a[0] || null; }
   function saveAccount(acc) {
-    var a = accounts().filter(function (x) { return x.k !== acc.k && x.name !== acc.name; });
+    var a = shared ? [] : accounts().filter(function (x) { return x.k !== acc.k && x.name !== acc.name; });
     a.unshift(acc); set("stu_accounts", a); set("stu_cur", acc.k);
   }
   function removeAccount(k) { set("stu_accounts", accounts().filter(function (x) { return x.k !== k; })); if (get("stu_cur", "") === k) set("stu_cur", ""); }
@@ -30,6 +44,7 @@
   function api(action, data) {
     var me = cur();
     var body = Object.assign({ action: action, k: me ? me.k : "" }, data || {});
+    if (shared && action === "submit") body.text = [body.text, "학원에서"].filter(Boolean).join(" · ");
     if (!navigator.onLine) return Promise.reject({ msg: "인터넷 연결이 없어요. 와이파이나 데이터를 켜 주세요." });
     return fetch(EXEC, { method: "POST", body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
@@ -72,7 +87,8 @@
   function header() {
     var a = accounts(), me = cur();
     document.body.className = me && me.brand ? me.brand : "";
-    $("who").innerHTML = !me ? '<span class="title">셀레나·코어 가정학습</span>' :
+    $("who").innerHTML = !me ? '<span class="title">' + (shared ? "학원 공용 기기 · 학생 앱" : "셀레나·코어 가정학습") + "</span>" :
+      shared ? '<button class="chip on">' + esc(me.name) + '</button><button class="chip" data-out="1">다 했어요 · 로그아웃</button>' :
       a.map(function (x) { return '<button class="chip' + (x.k === me.k ? " on" : "") + '" data-k="' + esc(x.k) + '">' + esc(x.name) + "</button>"; }).join("") +
       '<button class="chip" data-add="1" aria-label="다른 학생 추가">+</button>';
     $("tabs").hidden = !me;
@@ -80,6 +96,7 @@
   }
   $("who").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.out) { logout("로그아웃했어요. 수고했어요!"); return; }
     if (b.dataset.add) { showLogin(true); return; }
     if (b.dataset.k && b.dataset.k !== (cur() || {}).k) { set("stu_cur", b.dataset.k); H = null; tab = "home"; start(); }
   });
@@ -99,14 +116,15 @@
       '<div class="card stack"><div class="field"><label for="ln">이름</label><input id="ln" type="text" autocomplete="name" placeholder="예: 김민준"></div>' +
       '<div class="field"><label for="lc">접속 코드</label><input id="lc" type="text" autocapitalize="characters" autocomplete="off" placeholder="학원에서 받은 6자리 코드"></div>' +
       '<button class="btn" id="lgo">들어가기</button><p class="muted" id="lmsg" style="margin:0">접속 코드는 학부모님 리포트 코드와 같아요. 모르면 선생님께 물어보세요.</p></div>' +
-      '<p class="muted" style="margin-top:14px">형제가 한 폰을 같이 쓰면, 위쪽 <b>+</b> 를 눌러 한 명씩 추가하고 이름을 눌러 바꾸면 돼요.</p>' +
+      (shared ? '<p class="muted" style="margin-top:14px">학원 공용 기기예요. 공부를 다 하면 위쪽 <b>로그아웃</b>을 꼭 눌러 주세요. 10분 동안 안 쓰면 저절로 로그아웃돼요.</p>' :
+      '<p class="muted" style="margin-top:14px">형제가 한 폰을 같이 쓰면, 위쪽 <b>+</b> 를 눌러 한 명씩 추가하고 이름을 눌러 바꾸면 돼요.</p>') +
       '<a class="big" style="margin-top:16px" href="' + STUDY + '" target="_blank" rel="noopener">삼성영어 가정학습 바로가기<small>셀레나 · 링고핏 · 보카핏</small></a>';
     $("lgo").onclick = function () {
       var n = $("ln").value.trim(), c = $("lc").value.trim(), b = this;
       if (!n || !c) { $("lmsg").textContent = "이름과 접속 코드를 모두 넣어 주세요."; return; }
       b.disabled = true; $("lmsg").textContent = "확인하는 중이에요…";
       api("login", { name: n, code: c }).then(function (j) {
-        saveAccount({ k: j.k, name: j.name, brand: j.brand }); H = null; tab = "home"; start();
+        saveAccount({ k: j.k, name: j.name, brand: j.brand }); H = null; tab = "home"; poke(); start();
       }).catch(function (e) { b.disabled = false; $("lmsg").textContent = e.msg; });
     };
   }
