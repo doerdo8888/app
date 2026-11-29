@@ -1,16 +1,17 @@
 {
   "id": "study",
-  "name": "가정학습 (셀레나·링고핏·보카핏)",
-  "short_name": "가정학습",
+  "name": "셀레나·잉글리쉬코어 가정학습",
+  "short_name": "셀레나·코어 가정학습",
   "lang": "ko",
   "start_url": "study.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#EFFAF7",
-  "theme_color": "#1E9C83",
+  "theme_color": "#0F2F7A",
   "icons": [
     { "src": "study-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "study-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "study-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
+

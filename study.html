@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>가정학습</title>
+<title>셀레나·코어 가정학습</title>
 <meta name="theme-color" content="#1E9C83">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="가정학습">
+<meta name="apple-mobile-web-app-title" content="셀레나·코어 가정학습">
 <link rel="manifest" href="study.webmanifest">
 <link rel="icon" href="study-192.png">
 <link rel="apple-touch-icon" href="study-180.png">
@@ -24,8 +24,8 @@ h1{font-size:22px;margin:0}.sub{color:#5E6B82;font-size:14px;margin-top:2px}
 </style>
 </head>
 <body><div class="w">
-<div class="top"><img src="study-192.png" alt=""><div><h1>가정학습</h1><div class="sub">셀레나 · 링고핏 · 보카핏</div></div></div>
-<a class="go" id="go" href="https://elearning.samsungenglish.com/elearning/main/login">가정학습 시작하기<small>학원에서 받은 아이디로 로그인해요</small></a>
+<div class="top"><img src="study-192.png" alt=""><div><h1>가정학습</h1><div class="sub">삼성영어셀레나보성 · 잉글리쉬 코어</div></div></div>
+<a class="go" id="go" href="https://elearning.samsungenglish.com/elearning/main/login">가정학습 시작하기<small>셀레나 · 링고핏 · 보카핏</small></a>
 <div class="card" id="install">
 <h2>내 휴대폰 바탕화면에 깔기</h2>
 <div id="steps"></div>
@@ -41,8 +41,9 @@ var s=document.getElementById("steps");
 if(sa){document.getElementById("install").style.display="none";location.replace(document.getElementById("go").href);return;}
 if(inApp)s.innerHTML="<ol><li>카톡·밴드 안에서는 깔 수 없어요.</li><li>오른쪽 위(또는 아래) <b>⋮</b> 또는 <b>⋯</b>를 누르고 <b>"+(ios?"Safari로 열기":"다른 브라우저로 열기")+"</b>를 눌러요.</li><li>새로 열린 화면에서 다시 이 안내를 따라 해요.</li></ol>";
 else if(ios)s.innerHTML="<ol><li>사파리 아래쪽 <b>공유 버튼(네모에 위 화살표)</b>을 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝!</li></ol>";
-else s.innerHTML="<ol><li>크롬 오른쪽 위 <b>⋮</b>를 눌러요.</li><li><b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러요.</li><li><b>설치</b>(추가)를 누르면 바탕화면에 <b>가정학습</b> 아이콘이 생겨요!</li></ol>";
+else s.innerHTML="<ol><li>크롬 오른쪽 위 <b>⋮</b>를 눌러요.</li><li><b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러요.</li><li><b>설치</b>(추가)를 누르면 바탕화면에 <b>셀레나·코어 가정학습</b> 아이콘이 생겨요!</li></ol>";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{scope:"./"}).catch(function(){});
 })();
 </script>
 </body></html>
+
