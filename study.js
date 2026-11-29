@@ -333,16 +333,29 @@
 
   /* ---------- 단어 테스트 ---------- */
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var WS = null;
   function wordPick() {
     loading("단어장을 불러오는 중이에요");
     api("words").then(function (j) {
-      var S = j.sets || [];
+      WS = j.sets || [];
       if (stack[stack.length - 1] !== wordPick) return;
-      view.innerHTML = backBtn() + "<h2>단어 테스트</h2>" + (S.length ? '<p class="muted">공부한 Day를 골라요. 10문제가 나와요.</p><div class="stack">' + S.slice().reverse().map(function (s, i) {
-        return '<button class="list-btn" data-i="' + (S.length - 1 - i) + '"><span class="tile" style="background:var(--hi)">' + s.words.length + '</span><span class="grow"><b>' + esc(s.day) + "</b></span>›</button>";
-      }).join("") + "</div>" : '<p class="empty">아직 단어장이 없어요. 선생님이 올리면 여기에 보여요.</p>');
-      view.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { var s = S[+b.dataset.i]; go(function () { wordTest(s); }); }; });
+      var books = [], by = {};
+      WS.forEach(function (s, i) { var b = String(s.day).split(" · ")[0]; if (!by[b]) { by[b] = []; books.push(b); } by[b].push(i); });
+      if (books.length > 1 || WS.length > 30) {
+        view.innerHTML = backBtn() + '<h2>단어 테스트</h2><p class="muted">공부하는 단어책을 골라요.</p><div class="stack">' + books.map(function (b, i) {
+          return '<button class="list-btn" data-b="' + i + '"><span class="tile" style="background:var(--hi)">' + by[b].length + '</span><span class="grow"><b>' + esc(b) + '</b><small class="muted" style="display:block">' + by[b].length + "개 묶음</small></span>›</button>";
+        }).join("") + "</div>";
+        view.querySelectorAll("[data-b]").forEach(function (el) { el.onclick = function () { var b = books[+el.dataset.b]; go(function () { wordSets(b, by[b]); }); }; });
+      } else wordSets("", WS.map(function (_, i) { return i; }));
     }).catch(function (e) { view.innerHTML = backBtn() + '<p class="empty">' + esc(e.msg) + "</p>"; });
+  }
+  function wordSets(book, idx) {
+    var S = WS || [];
+    view.innerHTML = backBtn() + "<h2>" + esc(book || "단어 테스트") + "</h2>" + (idx.length ? '<p class="muted">공부한 Day를 골라요. 10문제가 나와요.</p><div class="stack">' + idx.map(function (i) {
+      var s = S[i], name = book ? String(s.day).slice(book.length + 3) : s.day;
+      return '<button class="list-btn" data-i="' + i + '"><span class="tile" style="background:var(--hi)">' + s.words.length + '</span><span class="grow"><b>' + esc(name) + "</b></span>›</button>";
+    }).join("") + "</div>" : '<p class="empty">아직 단어장이 없어요. 선생님이 올리면 여기에 보여요.</p>');
+    view.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { var s = S[+b.dataset.i]; go(function () { wordTest(s); }); }; });
   }
   function wordTest(s) {
     var all = s.words, pool = all.length >= 4 ? all : all.concat([["", "모르겠어요"]]);
