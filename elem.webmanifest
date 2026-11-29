@@ -1,0 +1,18 @@
+{
+  "id": "elem",
+  "name": "셀레나보성 학습리포트",
+  "short_name": "셀레나 리포트",
+  "description": "삼성영어셀레나보성학원 우리 아이 학습 리포트",
+  "lang": "ko",
+  "start_url": "elem.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#D94A84",
+  "icons": [
+    { "src": "elem-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "elem-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "elem-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

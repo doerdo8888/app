@@ -1,0 +1,18 @@
+{
+  "id": "mid",
+  "name": "잉글리쉬코어 학습리포트",
+  "short_name": "코어 리포트",
+  "description": "잉글리쉬 코어학원 우리 아이 학습 리포트",
+  "lang": "ko",
+  "start_url": "mid.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0F2F7A",
+  "icons": [
+    { "src": "mid-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "mid-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "mid-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
