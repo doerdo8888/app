@@ -32,3 +32,6 @@ body.mid{--c:#0F2F7A;--c2:#9DB6F0}
 .txt{background:transparent;color:#5E6B82;font-weight:600}
 .muted{color:#5E6B82;font-size:14px}
 .ic{display:inline-block;border:1px solid #ccd;border-radius:6px;padding:0 5px}
+
+#studyBtn{flex:none;background:#fff;color:var(--c);font-weight:800;font-size:13px;text-decoration:none;padding:7px 11px;border-radius:999px;white-space:nowrap}
+.pri.study small{display:block;font-weight:500;font-size:13px;opacity:.9;margin-top:2px}

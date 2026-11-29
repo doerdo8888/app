@@ -1,4 +1,5 @@
 (function () {
+  var STUDY = "https://elearning.samsungenglish.com/elearning/main/login";
   var EXEC = "https://script.google.com/macros/s/AKfycbwPLa2EWYStLN01mljUDwj8jUUSTUFtvwpiYW_OeP1ipQ6cTGHUBj2cIp2w_6bjF47Xyg/exec";
   var B = window.BRAND || { key: "app", academy: "학습 리포트", short: "학습 리포트", color: "#1f4fa3" };
   var KEY = "kids_" + B.key, LAST = "last_" + B.key;
@@ -18,12 +19,13 @@
 
   document.body.insertAdjacentHTML("beforeend",
     '<header id="bar"><div class="brand">' + esc(B.short) + '</div><div id="kids"></div>' +
-    '<button id="menuBtn" aria-label="메뉴">⋯</button></header>' +
+    '<a id="studyBtn" href="' + STUDY + '" target="_blank" rel="noopener">가정학습</a><button id="menuBtn" aria-label="메뉴">⋯</button></header>' +
     '<main id="stage"><iframe id="frame" title="학습 리포트" allow="clipboard-write"></iframe>' +
     '<div id="loading"><div class="spin"></div><p>리포트를 불러오는 중이에요</p></div>' +
     '<div id="offline" hidden><p><b>인터넷 연결이 없어요</b><br>와이파이나 데이터를 켠 뒤 다시 열어 주세요.</p><button class="pri" onclick="location.reload()">다시 열기</button></div></main>' +
     '<div id="sheet" hidden><div class="panel"><h2>메뉴</h2><div id="sheetKids"></div>' +
-    '<button class="pri" id="addKid">다른 아이 추가하기</button>' +
+    '<a class="pri study" href="' + STUDY + '" target="_blank" rel="noopener">가정학습 하러 가기<small>셀레나 · 링고핏 · 보카핏</small></a>' +
+    '<button class="sec" id="addKid">다른 아이 추가하기</button>' +
     '<button class="sec" id="howInstall">홈 화면에 설치하는 방법</button>' +
     '<button class="sec" id="reloadBtn">새로고침</button>' +
     '<button class="txt" id="closeSheet">닫기</button></div></div>' +
@@ -135,3 +137,4 @@
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {});
 })();
+
