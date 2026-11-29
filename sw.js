@@ -1,4 +1,4 @@
-var CACHE = "report-v2";
+var CACHE = "report-v3";
 var SHELL = ["elem.html", "mid.html", "app.js?v=2", "app.css?v=2", "elem-192.png", "mid-192.png", "elem.webmanifest", "mid.webmanifest"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
