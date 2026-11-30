@@ -1,6 +1,8 @@
 /* 셀레나·코어 가정학습 (학생 앱)
  * 기록은 학습기록 시트의 Apps Script(EXEC)로 보내고, 학부모 리포트 '평가·사진' 탭에 함께 보여요.
  * 한 폰에 여러 학생을 저장해 두고 위쪽 이름을 눌러 바꿀 수 있어요(학부모 폰으로 형제가 같이 쓰기).
+ * 학원 노트북·탭: study.html?academy 로 한 번 열면 '학원 공용 기기'가 돼요. 한 명씩 로그인하고,
+ * 다 하면 로그아웃(10분 동안 안 쓰면 자동 로그아웃). 기록에는 '학원에서'가 붙어요. 끄려면 study.html?home
  */
 (function () {
   var EXEC = "https://script.google.com/macros/s/AKfycbwPLa2EWYStLN01mljUDwj8jUUSTUFtvwpiYW_OeP1ipQ6cTGHUBj2cIp2w_6bjF47Xyg/exec";
@@ -18,11 +20,23 @@
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var tt; function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
 
+  /* ---------- 학원 공용 기기 ---------- */
+  if (/[?&]academy\b/.test(location.search)) { set("stu_shared", 1); set("stu_accounts", []); }
+  if (/[?&]home\b/.test(location.search)) set("stu_shared", 0);
+  var shared = get("stu_shared", 0) === 1;
+  var idle = null;
+  function logout(msg) { set("stu_accounts", []); set("stu_cur", ""); H = null; tab = "home"; stack = []; start(); if (msg) toast(msg); }
+  function poke() {
+    if (!shared) return; clearTimeout(idle);
+    idle = setTimeout(function () { if (cur()) logout("10분 동안 안 써서 로그아웃했어요."); }, 10 * 60 * 1000);
+  }
+  if (shared) ["pointerdown", "keydown", "scroll"].forEach(function (ev) { window.addEventListener(ev, poke, { passive: true }); });
+
   /* ---------- 계정 (한 폰에 여러 학생) ---------- */
   function accounts() { return get("stu_accounts", []); }
   function cur() { var a = accounts(), k = get("stu_cur", ""); return a.filter(function (x) { return x.k === k; })[0] || a[0] || null; }
   function saveAccount(acc) {
-    var a = accounts().filter(function (x) { return x.k !== acc.k && x.name !== acc.name; });
+    var a = shared ? [] : accounts().filter(function (x) { return x.k !== acc.k && x.name !== acc.name; });
     a.unshift(acc); set("stu_accounts", a); set("stu_cur", acc.k);
   }
   function removeAccount(k) { set("stu_accounts", accounts().filter(function (x) { return x.k !== k; })); if (get("stu_cur", "") === k) set("stu_cur", ""); }
@@ -30,6 +44,7 @@
   function api(action, data) {
     var me = cur();
     var body = Object.assign({ action: action, k: me ? me.k : "" }, data || {});
+    if (shared && action === "submit") body.text = [body.text, "학원에서"].filter(Boolean).join(" · ");
     if (!navigator.onLine) return Promise.reject({ msg: "인터넷 연결이 없어요. 와이파이나 데이터를 켜 주세요." });
     return fetch(EXEC, { method: "POST", body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
@@ -72,7 +87,8 @@
   function header() {
     var a = accounts(), me = cur();
     document.body.className = me && me.brand ? me.brand : "";
-    $("who").innerHTML = !me ? '<span class="title">셀레나·코어 가정학습</span>' :
+    $("who").innerHTML = !me ? '<span class="title">' + (shared ? "학원 공용 기기 · 학생 앱" : "셀레나·코어 가정학습") + "</span>" :
+      shared ? '<button class="chip on">' + esc(me.name) + '</button><button class="chip" data-out="1">다 했어요 · 로그아웃</button>' :
       a.map(function (x) { return '<button class="chip' + (x.k === me.k ? " on" : "") + '" data-k="' + esc(x.k) + '">' + esc(x.name) + "</button>"; }).join("") +
       '<button class="chip" data-add="1" aria-label="다른 학생 추가">+</button>';
     $("tabs").hidden = !me;
@@ -80,6 +96,7 @@
   }
   $("who").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.out) { logout("로그아웃했어요. 수고했어요!"); return; }
     if (b.dataset.add) { showLogin(true); return; }
     if (b.dataset.k && b.dataset.k !== (cur() || {}).k) { set("stu_cur", b.dataset.k); H = null; tab = "home"; start(); }
   });
@@ -99,14 +116,15 @@
       '<div class="card stack"><div class="field"><label for="ln">이름</label><input id="ln" type="text" autocomplete="name" placeholder="예: 김민준"></div>' +
       '<div class="field"><label for="lc">접속 코드</label><input id="lc" type="text" autocapitalize="characters" autocomplete="off" placeholder="학원에서 받은 6자리 코드"></div>' +
       '<button class="btn" id="lgo">들어가기</button><p class="muted" id="lmsg" style="margin:0">접속 코드는 학부모님 리포트 코드와 같아요. 모르면 선생님께 물어보세요.</p></div>' +
-      '<p class="muted" style="margin-top:14px">형제가 한 폰을 같이 쓰면, 위쪽 <b>+</b> 를 눌러 한 명씩 추가하고 이름을 눌러 바꾸면 돼요.</p>' +
+      (shared ? '<p class="muted" style="margin-top:14px">학원 공용 기기예요. 공부를 다 하면 위쪽 <b>로그아웃</b>을 꼭 눌러 주세요. 10분 동안 안 쓰면 저절로 로그아웃돼요.</p>' :
+      '<p class="muted" style="margin-top:14px">형제가 한 폰을 같이 쓰면, 위쪽 <b>+</b> 를 눌러 한 명씩 추가하고 이름을 눌러 바꾸면 돼요.</p>') +
       '<a class="big" style="margin-top:16px" href="' + STUDY + '" target="_blank" rel="noopener">삼성영어 가정학습 바로가기<small>셀레나 · 링고핏 · 보카핏</small></a>';
     $("lgo").onclick = function () {
       var n = $("ln").value.trim(), c = $("lc").value.trim(), b = this;
       if (!n || !c) { $("lmsg").textContent = "이름과 접속 코드를 모두 넣어 주세요."; return; }
       b.disabled = true; $("lmsg").textContent = "확인하는 중이에요…";
       api("login", { name: n, code: c }).then(function (j) {
-        saveAccount({ k: j.k, name: j.name, brand: j.brand }); H = null; tab = "home"; start();
+        saveAccount({ k: j.k, name: j.name, brand: j.brand }); H = null; tab = "home"; poke(); start();
       }).catch(function (e) { b.disabled = false; $("lmsg").textContent = e.msg; });
     };
   }
@@ -123,7 +141,7 @@
   function render() { header(); if (!H) { start(); return; } (SCREENS[tab] || SCREENS.home)(); }
 
   var KINDS = [["숙제", "오늘 숙제 사진 인증", "hw"], ["단어 테스트", "단어 테스트", "word"], ["강의", "원장쌤 강의 보기", "lec"],
-    ["라이팅", "라이팅 사진 → AI 첨삭", "W"], ["스피킹", "스피킹 녹음", "S"], ["리딩", "리딩 소리 내어 읽기", "R"], ["리스닝", "리스닝 인증", "L"]];
+    ["라이팅", "라이팅 사진 → 선생님 첨삭", "W"], ["스피킹", "스피킹 녹음", "S"], ["리딩", "리딩 소리 내어 읽기", "R"], ["리스닝", "리스닝 인증", "L"]];
   var SK = { S: ["스피킹", "var(--s)"], R: ["리딩", "var(--r)"], L: ["리스닝", "var(--l)"], W: ["라이팅", "var(--wr)"] };
 
   var SCREENS = {
@@ -154,7 +172,7 @@
       view.innerHTML = "<h2>오늘 숙제</h2>" +
         '<button class="list-btn" data-do="hw"><span class="tile">📷</span><span class="grow"><b>' + esc(t["숙제"] ? t["숙제"].text : "숙제한 페이지 사진 올리기") + '</b><div class="muted">사진으로 인증해요</div></span><span class="pill ' + (d["숙제"] ? "ok" : "todo") + '">' + (d["숙제"] ? "완료" : "하기") + "</span></button>" +
         "<h2>4영역 인증</h2><div class=\"stack\">" + ["S", "R", "L", "W"].map(function (k) {
-          var nm = SK[k][0], sub = { S: "주제에 대해 말하고 녹음", R: "지문을 소리 내어 읽고 녹음", L: "듣기 공부 후 화면 사진", W: "손으로 쓴 글 사진 → AI 첨삭" }[k];
+          var nm = SK[k][0], sub = { S: "주제에 대해 말하고 녹음", R: "지문을 소리 내어 읽고 녹음", L: "듣기 공부 후 화면 사진", W: "손으로 쓴 글 사진 → 선생님 첨삭" }[k];
           return '<button class="list-btn" data-do="' + k + '"><span class="tile" style="color:' + SK[k][1] + '">' + k + '</span><span class="grow"><b>' + nm + '</b><div class="muted">' + sub + '</div></span><span class="pill ' + (d[nm] ? "ok" : "todo") + '">' + (d[nm] ? "완료" : "하기") + "</span></button>";
         }).join("") + "</div>";
       view.querySelectorAll("[data-do]").forEach(function (b) { b.onclick = function () { doTask(b.dataset.do); }; });
@@ -178,9 +196,12 @@
       view.innerHTML = '<h2>최근 7일 인증 횟수</h2><div class="card"><svg class="chart" viewBox="0 0 320 150" role="img" aria-label="최근 7일 인증 횟수">' + bars + "</svg></div>" +
         '<h2>최근 기록</h2><div class="card" style="padding-block:4px">' + (R.length ? R.map(function (r) {
           return '<div class="log"><time>' + esc(r.at) + '</time><span class="grow"><b>' + esc(r.kind) + "</b> · " + esc(r.text) + (r.score !== "" ? " (" + esc(r.score) + (r.max ? "/" + esc(r.max) : "") + ")" : "") +
-            (r.tc ? '<div class="tc">선생님: ' + esc(r.tc) + "</div>" : "") + "</span></div>";
+            (r.tc ? '<div class="tc">선생님: ' + esc(r.tc) + "</div>" : "") +
+            (r.fb || r.mine ? '<div class="pics">' + (r.fb ? '<button class="pic fb" data-id="' + esc(r.fb) + '">선생님 첨삭 보기</button>' : "") +
+              (r.mine ? '<button class="pic" data-id="' + esc(r.mine) + '">내 사진</button>' : "") + "</div>" : "") + "</span></div>";
         }).join("") : '<p class="empty">아직 기록이 없어요.</p>') + "</div>" +
         '<p class="muted" style="margin-top:12px">이 기록은 학부모님 리포트의 \'평가·사진\'에도 보여요.</p>';
+      view.querySelectorAll(".pic").forEach(function (b) { b.onclick = function () { showPhoto(b.dataset.id, b.textContent); }; });
     }
   };
 
@@ -248,33 +269,27 @@
     };
   }
 
-  /* ---------- 라이팅 AI 첨삭 ---------- */
+  /* ---------- 라이팅 (손글씨 사진 → 선생님 첨삭) ---------- */
   function writing() {
     var t = H.tasks && H.tasks["라이팅"] ? H.tasks["라이팅"].text : "";
-    view.innerHTML = backBtn() + '<h2>라이팅 첨삭</h2><div class="card stack">' +
-      '<div class="field"><label for="wt">주제</label><input id="wt" type="text" value="' + esc(t) + '" placeholder="선생님이 낸 주제"></div>' +
-      '<label class="drop" for="wf"><b>공책에 쓴 글을 사진으로 찍어 올리기</b><span>타이핑하지 말고, 손으로 쓴 그대로 찍어요</span><input id="wf" type="file" accept="image/*" capture="environment"></label>' +
-      '<img id="wp" class="preview" hidden alt="손글씨 사진 미리보기"><button class="btn" id="wg" disabled>AI 첨삭 받기</button>' +
-      '<p class="muted" id="wm" style="margin:0">글씨가 잘 보이게, 밝은 곳에서 종이 전체가 나오게 찍어 주세요.</p></div><div id="wo"></div>';
-    var f = $("wf"), g = $("wg");
-    f.onchange = function () { if (f.files[0]) { $("wp").src = URL.createObjectURL(f.files[0]); $("wp").hidden = false; g.disabled = false; } };
-    g.onclick = function () {
-      g.disabled = true; $("wm").textContent = "AI가 글씨를 읽고 첨삭하는 중이에요… (30초~1분)"; $("wo").innerHTML = "";
-      shrink(f.files[0]).then(function (img) {
-        if (!img) throw { msg: "사진을 읽지 못했어요. 다른 사진으로 해 주세요." };
-        return api("correct", { text: $("wt").value.trim(), file: img });
-      }).then(function (j) {
-        $("wm").textContent = "첨삭 완료! 기록에 저장됐어요."; g.disabled = false; showCorrection(j.result); refresh();
-      }).catch(function (e) { g.disabled = false; $("wm").textContent = e.msg; });
-    };
+    photoCert("라이팅", t, "공책에 손으로 쓴 글을 찍어요. 타이핑하지 말고, 종이 전체가 잘 보이게요");
+    $("pm").textContent = "선생님이 첨삭한 사진은 '내 기록'에서 볼 수 있어요.";
   }
-  function showCorrection(r) {
-    var s = r.score || {};
-    $("wo").innerHTML = '<h2>첨삭 결과</h2><div class="card stack"><div class="scores">' +
-      [["총점", s.total], ["문법", s.grammar], ["어휘", s.vocabulary], ["구성", s.organization]].map(function (x) { return "<div><b>" + esc(x[1]) + '</b><small class="muted">' + x[0] + "</small></div>"; }).join("") +
-      "</div><div><b>선생님 AI 코멘트</b><p style=\"margin:4px 0\">" + esc(r.feedback_ko) + "</p>" + (r.tip_ko ? '<p class="muted" style="margin:0">다음엔: ' + esc(r.tip_ko) + "</p>" : "") + "</div></div>" +
-      '<h2>고칠 부분</h2><div class="card stack">' + ((r.corrections || []).map(function (c) { return '<div class="fix"><del>' + esc(c.original) + "</del> → <ins>" + esc(c.fix) + '</ins><div class="muted">' + esc(c.reason_ko) + "</div></div>"; }).join("") || '<span class="muted">고칠 부분이 없어요!</span>') + "</div>" +
-      '<h2>AI가 읽은 내 글</h2><div class="essay">' + esc(r.transcription) + '</div><h2>고친 글</h2><div class="essay">' + esc(r.corrected) + "</div>";
+
+  /* ---------- 사진 크게 보기 ---------- */
+  function showPhoto(id, title) {
+    var box = document.createElement("div");
+    box.className = "photo-view";
+    box.innerHTML = '<div class="pv-in"><b>' + esc(title) + '</b><p class="muted">불러오는 중이에요…</p><button class="btn" type="button">닫기</button></div>';
+    document.body.appendChild(box);
+    function close() { box.remove(); }
+    box.querySelector("button").onclick = close;
+    box.onclick = function (e) { if (e.target === box) close(); };
+    api("photo", { id: id }).then(function (j) {
+      var img = document.createElement("img");
+      img.src = "data:" + j.mime + ";base64," + j.b64; img.alt = title;
+      box.querySelector("p").replaceWith(img);
+    }).catch(function (e) { box.querySelector("p").textContent = e.msg || "사진을 불러오지 못했어요."; });
   }
 
   /* ---------- 강의 ---------- */
@@ -318,16 +333,29 @@
 
   /* ---------- 단어 테스트 ---------- */
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var WS = null;
   function wordPick() {
     loading("단어장을 불러오는 중이에요");
     api("words").then(function (j) {
-      var S = j.sets || [];
+      WS = j.sets || [];
       if (stack[stack.length - 1] !== wordPick) return;
-      view.innerHTML = backBtn() + "<h2>단어 테스트</h2>" + (S.length ? '<p class="muted">공부한 Day를 골라요. 10문제가 나와요.</p><div class="stack">' + S.slice().reverse().map(function (s, i) {
-        return '<button class="list-btn" data-i="' + (S.length - 1 - i) + '"><span class="tile" style="background:var(--hi)">' + s.words.length + '</span><span class="grow"><b>' + esc(s.day) + "</b></span>›</button>";
-      }).join("") + "</div>" : '<p class="empty">아직 단어장이 없어요. 선생님이 올리면 여기에 보여요.</p>');
-      view.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { var s = S[+b.dataset.i]; go(function () { wordTest(s); }); }; });
+      var books = [], by = {};
+      WS.forEach(function (s, i) { var b = String(s.day).split(" · ")[0]; if (!by[b]) { by[b] = []; books.push(b); } by[b].push(i); });
+      if (books.length > 1 || WS.length > 30) {
+        view.innerHTML = backBtn() + '<h2>단어 테스트</h2><p class="muted">공부하는 단어책을 골라요.</p><div class="stack">' + books.map(function (b, i) {
+          return '<button class="list-btn" data-b="' + i + '"><span class="tile" style="background:var(--hi)">' + by[b].length + '</span><span class="grow"><b>' + esc(b) + '</b><small class="muted" style="display:block">' + by[b].length + "개 묶음</small></span>›</button>";
+        }).join("") + "</div>";
+        view.querySelectorAll("[data-b]").forEach(function (el) { el.onclick = function () { var b = books[+el.dataset.b]; go(function () { wordSets(b, by[b]); }); }; });
+      } else wordSets("", WS.map(function (_, i) { return i; }));
     }).catch(function (e) { view.innerHTML = backBtn() + '<p class="empty">' + esc(e.msg) + "</p>"; });
+  }
+  function wordSets(book, idx) {
+    var S = WS || [];
+    view.innerHTML = backBtn() + "<h2>" + esc(book || "단어 테스트") + "</h2>" + (idx.length ? '<p class="muted">공부한 Day를 골라요. 10문제가 나와요.</p><div class="stack">' + idx.map(function (i) {
+      var s = S[i], name = book ? String(s.day).slice(book.length + 3) : s.day;
+      return '<button class="list-btn" data-i="' + i + '"><span class="tile" style="background:var(--hi)">' + s.words.length + '</span><span class="grow"><b>' + esc(name) + "</b></span>›</button>";
+    }).join("") + "</div>" : '<p class="empty">아직 단어장이 없어요. 선생님이 올리면 여기에 보여요.</p>');
+    view.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { var s = S[+b.dataset.i]; go(function () { wordTest(s); }); }; });
   }
   function wordTest(s) {
     var all = s.words, pool = all.length >= 4 ? all : all.concat([["", "모르겠어요"]]);

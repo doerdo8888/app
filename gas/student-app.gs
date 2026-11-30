@@ -10,14 +10,15 @@
  *        if (typeof appRecords_ === 'function') appRecords_(name).forEach(function (x) { records.push(x); });
  * 4. 함수 목록에서 setupStudentApp 을 고르고 [실행] → 새 탭(앱 학습기록, 강의, 단어장, 레벨업 문제, 숙제·주제)과
  *    사진·녹음 보관 폴더가 생깁니다. 권한 창이 뜨면 허용해 주세요.
- * 5. 라이팅 AI 첨삭: 왼쪽 톱니바퀴 [프로젝트 설정] > 맨 아래 [스크립트 속성] > [속성 추가]
- *    속성: CLAUDE_API_KEY   값: console.anthropic.com 에서 만든 API 키 (sk-ant- 로 시작)
- * 6. [배포] > [배포 관리] > 연필 > 버전 '새 버전' > [배포]  (주소는 그대로 유지돼요)
+ * 5. [배포] > [배포 관리] > 연필 > 버전 '새 버전' > [배포]  (주소는 그대로 유지돼요)
  *
  * 학생 로그인은 학부모와 같은 '이름 + 접속 코드'(학생명단 M열)를 씁니다.
  *
  * 원장님 '오늘 학생 앱 현황' 주소: 함수 목록에서 showStudentAppAdminLink 를 [실행]하면 주소가 나와요.
  * (원장 전체보기와 같은 원장 키를 써요. 원장 링크를 새로 바꾸면 이 주소도 같이 바뀌어요.)
+ *
+ * 라이팅 첨삭: 학생이 손글씨 사진을 올리면, 원장님 현황 페이지에서 그 기록을 눌러 첨삭한 사진을 올려요.
+ * 첨삭 사진은 '앱 학습기록' K열에 저장되고 학생 앱과 학부모 리포트에 보여요.
  */
 
 const APP_LOG = '앱 학습기록';
@@ -26,10 +27,9 @@ const APP_WORDS = '단어장';
 const APP_LEVEL = '레벨업 문제';
 const APP_TASKS = '숙제·주제';
 const APP_FOLDER_NAME = '학생 앱 제출물 (삭제 금지)';
-const APP_MODEL = 'claude-opus-5-5';
 
 const APP_HEADERS = {
-  '앱 학습기록': ['시각', '이름', '종류', '내용', '점수', '만점', '파일', 'AI 첨삭', '선생님 확인', '선생님 코멘트 (학부모에게 보임)'],
+  '앱 학습기록': ['시각', '이름', '종류', '내용', '점수', '만점', '파일', '(사용 안 함)', '선생님 확인', '선생님 코멘트 (학부모에게 보임)', '첨삭 사진'],
   '강의': ['대상 (초·중·전체 또는 학생 이름)', '올린 날', '제목', '유튜브 링크', '설명'],
   '단어장': ['대상 (초·중·전체 또는 학생 이름)', 'Day', '영어', '뜻'],
   '레벨업 문제': ['대상 (초·중·전체 또는 학생 이름)', '시험 이름 (예: Lv.4 → Lv.5)', '문제', '보기1', '보기2', '보기3', '보기4', '정답 번호 (1~4)'],
@@ -57,9 +57,7 @@ function setupStudentApp() {
     }
   });
   appFolder_();
-  const hasKey = !!PropertiesService.getScriptProperties().getProperty('CLAUDE_API_KEY');
   const msg = '학생 앱 준비 완료: 탭 5개와 "' + APP_FOLDER_NAME + '" 폴더를 만들었어요.' +
-    (hasKey ? '' : '\n라이팅 AI 첨삭을 쓰려면 프로젝트 설정 > 스크립트 속성에 CLAUDE_API_KEY 를 넣어 주세요.') +
     '\n마지막으로 [배포] > [배포 관리] > 새 버전으로 배포해 주세요.';
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
 }
@@ -95,13 +93,14 @@ function appRoute_(req) {
   const a = String(req.action || '');
   if (a === 'login') return appLogin_(req.name, req.code);
   if (a === 'admin') return appAdmin_(req.adm, req.date);
+  if (a === 'feedback') return appFeedback_(req);
   const me = appMe_(req.k);
   if (!me) return { ok: false, relogin: true, msg: '다시 로그인해 주세요.' };
   if (a === 'home') return appHome_(me);
   if (a === 'words') return appWords_(me);
   if (a === 'level') return appLevel_(me);
   if (a === 'submit') return appSubmit_(me, req);
-  if (a === 'correct') return appCorrect_(me, req);
+  if (a === 'photo') return appPhoto_(me, req.id);
   return { ok: false, msg: '알 수 없는 요청이에요.' };
 }
 
@@ -164,7 +163,8 @@ function appHome_(me) {
   });
   const recent = logs.slice(-12).reverse().map(function (x) {
     return { at: x[0] instanceof Date ? Utilities.formatDate(x[0], TZ, 'M/d HH:mm') : String(x[0]), kind: String(x[2]), text: String(x[3]),
-      score: x[4] === '' ? '' : String(x[4]), max: x[5] === '' ? '' : String(x[5]), tc: String(x[9] || '') };
+      score: x[4] === '' ? '' : String(x[4]), max: x[5] === '' ? '' : String(x[5]), tc: String(x[9] || ''),
+      fb: appFileId_(x[10]), mine: /(스피킹|리딩)/.test(String(x[2])) ? '' : appFileId_(x[6]) };
   });
   const lectures = appRows_(APP_LECTURE).filter(function (x) { return String(x[2]).trim() && /^https:\/\//.test(String(x[3]).trim()) && appFor_(x[0], me); })
     .map(function (x) { return { date: fmtDate_(x[1]), title: String(x[2]).trim(), url: String(x[3]).trim(), desc: String(x[4] || ''), watched: !!watched[String(x[2]).trim()] }; })
@@ -238,68 +238,44 @@ function appSubmit_(me, req) {
   return { ok: true };
 }
 
-/* ───────────── 라이팅 AI 첨삭 ───────────── */
+/* ───────────── 사진 보기 · 원장님 첨삭 사진 올리기 ───────────── */
 
-const APP_CORRECT_SCHEMA = {
-  type: 'object', additionalProperties: false,
-  required: ['transcription', 'corrected', 'corrections', 'score', 'feedback_ko', 'tip_ko'],
-  properties: {
-    transcription: { type: 'string' },
-    corrected: { type: 'string' },
-    corrections: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['original', 'fix', 'reason_ko'],
-      properties: { original: { type: 'string' }, fix: { type: 'string' }, reason_ko: { type: 'string' } } } },
-    score: { type: 'object', additionalProperties: false, required: ['grammar', 'vocabulary', 'organization', 'total'],
-      properties: { grammar: { type: 'integer' }, vocabulary: { type: 'integer' }, organization: { type: 'integer' }, total: { type: 'integer' } } },
-    feedback_ko: { type: 'string' },
-    tip_ko: { type: 'string' }
-  }
-};
+function appFileId_(u) {
+  const m = String(u || '').match(/[-\w]{25,}/);
+  return m ? m[0] : '';
+}
 
-function appCorrect_(me, req) {
-  const key = PropertiesService.getScriptProperties().getProperty('CLAUDE_API_KEY');
-  if (!key) return { ok: false, msg: 'AI 첨삭이 아직 준비되지 않았어요. 선생님께 알려 주세요.' };
-  const img = req.file || {};
-  if (!img.b64 || !/^image\/(jpeg|png|webp|gif)$/.test(String(img.mime))) return { ok: false, msg: '사진(JPG·PNG)을 올려 주세요.' };
-  const topic = String(req.text || '').slice(0, 300);
-  const level = me.elem ? 'elementary-school' : 'middle-school';
-  const prompt =
-    'You are an English writing teacher at a Korean English academy. Correct this ' + level + ' student\'s handwritten writing in the photo.\n' +
-    (topic ? 'Assigned topic: "' + topic + '"\n' : '') +
-    '1) transcription: copy exactly what the student wrote, keeping their mistakes.\n' +
-    '2) corrections: up to 8 of the most important errors (grammar, word choice, spelling, punctuation). original = the student\'s words, fix = corrected words, reason_ko = one short, kind explanation in Korean a ' + level + ' student understands.\n' +
-    '3) corrected: the whole text rewritten correctly, keeping the student\'s ideas and level.\n' +
-    '4) score 0-100 for grammar, vocabulary, organization, and total. Be fair and encouraging for the student\'s level.\n' +
-    '5) feedback_ko: 3-4 warm, specific Korean sentences: one thing done well, the main thing to fix.\n' +
-    '6) tip_ko: one concrete Korean tip for the next writing.\n' +
-    'If there is no readable English writing in the photo, leave transcription and corrected empty, corrections empty, scores 0, and explain in feedback_ko.';
-  const body = {
-    model: APP_MODEL,
-    max_tokens: 16000,
-    fallbacks: 'default',
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: APP_CORRECT_SCHEMA } },
-    messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: String(img.mime), data: String(img.b64) } },
-      { type: 'text', text: prompt }
-    ] }]
-  };
-  const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
-    payload: JSON.stringify(body)
+/** 학생 본인 기록에 들어 있는 사진만 보여 줘요 (G열 제출 사진, K열 첨삭 사진) */
+function appPhoto_(me, id) {
+  id = String(id || '');
+  if (!/^[-\w]{25,}$/.test(id)) return { ok: false, msg: '사진을 찾지 못했어요.' };
+  const mine = appRows_(APP_LOG).some(function (x) {
+    return baseName_(x[1]) === me.base && (appFileId_(x[6]) === id || appFileId_(x[10]) === id);
   });
-  const code = res.getResponseCode();
-  if (code !== 200) {
-    Logger.log('Claude API ' + code + ': ' + res.getContentText().slice(0, 500));
-    return { ok: false, msg: code === 429 || code >= 500 ? 'AI가 바빠요. 1분 뒤에 다시 눌러 주세요.' : 'AI 첨삭에 실패했어요. 선생님께 알려 주세요. (' + code + ')' };
-  }
-  const msg = JSON.parse(res.getContentText());
-  if (msg.stop_reason === 'refusal') return { ok: false, msg: '이 사진은 첨삭할 수 없어요. 글이 잘 보이게 다시 찍어 주세요.' };
-  const textBlock = (msg.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
-  let result;
-  try { result = JSON.parse(textBlock); } catch (e) { return { ok: false, msg: 'AI 답을 읽지 못했어요. 다시 눌러 주세요.' }; }
-  const url = appSaveFile_(me, '라이팅', img);
-  appAppend_(me, '라이팅', (topic ? '주제: ' + topic + ' · ' : '') + 'AI 첨삭 ' + result.score.total + '점', result.score.total, 100, url, JSON.stringify(result));
-  return { ok: true, result: result };
+  if (!mine) return { ok: false, msg: '사진을 찾지 못했어요.' };
+  const blob = jpegOf_(id) || DriveApp.getFileById(id).getBlob();
+  return { ok: true, mime: blob.getContentType() || 'image/jpeg', b64: Utilities.base64Encode(blob.getBytes()) };
+}
+
+/** 원장님 현황 페이지에서: 기록 한 줄에 첨삭 사진과 코멘트를 붙여요 */
+function appFeedback_(req) {
+  if (!isAdmin_(String(req.adm || ''))) return { ok: false, msg: '원장 주소가 바뀌었어요. 시트에서 새 주소를 받아 주세요.' };
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(APP_LOG);
+  const row = Number(req.row);
+  if (!sh || !(row >= 2 && row <= sh.getLastRow())) return { ok: false, msg: '기록을 찾지 못했어요. 새로고침해 주세요.' };
+  const cur = sh.getRange(row, 1, 1, 11).getValues()[0];
+  const name = String(cur[1]).trim();
+  if (!name || (req.name && baseName_(req.name) !== baseName_(name))) return { ok: false, msg: '기록이 바뀌었어요. 새로고침해 주세요.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (String(sh.getRange(1, 11).getValue()).trim() === '') sh.getRange(1, 11).setValue('첨삭 사진').setFontWeight('bold').setBackground('#EEEEEE');
+    let url = String(cur[10] || '');
+    if (req.file && req.file.b64) url = appSaveFile_({ name: name }, String(cur[2]) + ' 첨삭', req.file) || url;
+    const comment = req.comment === undefined ? String(cur[9] || '') : String(req.comment).slice(0, 500);
+    sh.getRange(row, 9, 1, 3).setValues([['확인', comment, url]]);
+    return { ok: true, fb: url, tc: comment };
+  } finally { lock.releaseLock(); }
 }
 
 /* ───────────── 학부모 리포트 '평가·사진' 탭에 보이는 학생 앱 기록 ───────────── */
@@ -309,15 +285,13 @@ function appRecords_(name) {
   return appRows_(APP_LOG).filter(function (x) { return baseName_(x[1]) === bn && fmtDate_(x[0]); }).map(function (x) {
     const kind = String(x[2]);
     const score = x[4] === '' ? '' : String(x[4]) + (x[5] !== '' && Number(x[5]) !== 100 ? '/' + x[5] : '');
-    let tc = String(x[9] || '').trim();
-    if (kind === '라이팅' && x[7]) {
-      try { const r = JSON.parse(x[7]); tc = (tc ? tc + '\n' : '') + 'AI 첨삭: ' + r.feedback_ko; } catch (e) {}
-    }
+    const tc = String(x[9] || '').trim();
+    const fb = String(x[10] || '').trim();
     const file = String(x[6] || '');
     const isImg = file && !/(스피킹|리딩)/.test(kind); // 녹음 파일은 학부모 화면에 링크를 걸지 않아요 (선생님만 시트에서 들어요)
     const book = String(x[3] || '') + (file && !isImg ? ' · 녹음 제출' : '');
     return { iso: fmtDate_(x[0]), type: '학생 앱 · ' + kind, book: book, score: score, areas: [], gbook: '', tc: tc,
-      video: [], photos: isImg ? [file] : [] };
+      video: [], photos: (isImg ? [file] : []).concat(fb ? [fb] : []) };
   });
 }
 
@@ -347,7 +321,7 @@ function appAdmin_(adm, date) {
     by[baseName_(st.name)] = st;
     return st;
   });
-  appRows_(APP_LOG).forEach(function (x) {
+  appRows_(APP_LOG).forEach(function (x, i) {
     const st = by[baseName_(x[1])];
     if (!st) return;
     const kind = String(x[2]);
@@ -355,7 +329,7 @@ function appAdmin_(adm, date) {
     if (fmtDate_(x[0]) !== day) return;
     st.done[kind] = (st.done[kind] || 0) + 1;
     st.items.push({ t: x[0] instanceof Date ? Utilities.formatDate(x[0], TZ, 'HH:mm') : '', kind: kind, text: String(x[3] || ''),
-      score: x[4] === '' ? '' : String(x[4]), max: x[5] === '' ? '' : String(x[5]), file: String(x[6] || ''), checked: x[8] === true || /^(o|O|확인|✓)$/.test(String(x[8]).trim()) });
+      score: x[4] === '' ? '' : String(x[4]), max: x[5] === '' ? '' : String(x[5]), file: String(x[6] || ''), row: i + 2, name: String(x[1]).trim(), tc: String(x[9] || ''), fb: String(x[10] || ''), checked: x[8] === true || /^(o|O|확인|✓)$/.test(String(x[8]).trim()) });
   });
   return { ok: true, date: day, kinds: APP_KINDS, students: students };
 }

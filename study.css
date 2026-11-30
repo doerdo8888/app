@@ -64,13 +64,6 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
 .opt.wrong{background:var(--warn-soft);border-color:var(--bad);color:var(--bad)}
 .bar{height:8px;border-radius:99px;background:var(--c-soft);overflow:hidden}
 .bar>i{display:block;height:100%;background:var(--c)}
-.fix{border-left:3px solid var(--wr);padding:4px 0 4px 12px}
-.fix del{color:var(--bad)}
-.fix ins{color:var(--ok);text-decoration:none;font-weight:700}
-.scores{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
-.scores div{background:var(--paper);border-radius:10px;padding:8px 2px}
-.scores b{display:block;font-size:22px}
-.essay{white-space:pre-wrap;background:var(--paper);border-radius:10px;padding:12px;font-size:14px}
 .log{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
 .log:last-child{border-bottom:0}
 .log time{color:var(--muted);font-size:12px;width:70px;flex:none;font-variant-numeric:tabular-nums}
@@ -89,3 +82,9 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
 .panel ol{padding-left:22px;margin:4px 0;line-height:1.7}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90%;text-align:center}
 @media (prefers-reduced-motion:reduce){.recdot,.spin{animation:none}}
+.pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pic{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:4px 10px;font:600 12px inherit;font-family:inherit}
+.pic.fb{background:var(--c);border-color:var(--c);color:#fff}
+.photo-view{position:fixed;inset:0;z-index:50;background:rgba(10,15,30,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.pv-in{background:#fff;border-radius:16px;padding:14px;width:100%;max-width:560px;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.pv-in img{width:100%;height:auto;border-radius:8px}
