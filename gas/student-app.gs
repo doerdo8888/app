@@ -274,7 +274,14 @@ function appFeedback_(req) {
     if (req.file && req.file.b64) url = appSaveFile_({ name: name }, String(cur[2]) + ' 첨삭', req.file) || url;
     const comment = req.comment === undefined ? String(cur[9] || '') : String(req.comment).slice(0, 500);
     sh.getRange(row, 9, 1, 3).setValues([['확인', comment, url]]);
-    return { ok: true, fb: url, tc: comment };
+    let score = cur[4];
+    if (req.score !== undefined && String(req.score).trim() !== '') {
+      const n = Number(req.score);
+      if (!(n >= 0 && n <= 100)) return { ok: false, msg: '점수는 0~100 사이 숫자로 적어 주세요.' };
+      score = n;
+      sh.getRange(row, 5, 1, 2).setValues([[n, 100]]);
+    }
+    return { ok: true, fb: url, tc: comment, score: score === '' ? '' : String(score) };
   } finally { lock.releaseLock(); }
 }
 

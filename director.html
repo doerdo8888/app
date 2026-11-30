@@ -114,22 +114,22 @@ function detail(s){
     (s.items.length?s.items.map(function(x,j){return'<div class="it"><time>'+esc(x.t)+'</time><div style="flex:1;min-width:0"><b>'+esc(x.kind)+'</b> '+esc(x.text)+(x.score!==""?" ("+esc(x.score)+(x.max?"/"+esc(x.max):"")+")":"")+(/^https:\/\//.test(x.file)?' · <a href="'+esc(x.file)+'" target="_blank" rel="noopener">파일 열기</a>':"")+
       (x.fb?'<span class="tag">첨삭 사진 있음</span> <a href="'+esc(x.fb)+'" target="_blank" rel="noopener">보기</a>':"")+
       (x.tc?'<div style="color:var(--muted);font-size:13px">코멘트: '+esc(x.tc)+'</div>':"")+
-      '<div data-j="'+j+'"><button class="fbo">'+(x.kind==="라이팅"?"첨삭 사진·코멘트 올리기":"코멘트·사진 올리기")+'</button></div></div></div>'}).join(""):'<p class="msg" style="padding:20px">이 날은 앱 기록이 없어요.</p>')+
+      '<div data-j="'+j+'"><button class="fbo">'+(x.kind==="라이팅"?"채점·첨삭 사진 올리기":"코멘트·사진 올리기")+'</button></div></div></div>'}).join(""):'<p class="msg" style="padding:20px">이 날은 앱 기록이 없어요.</p>')+
     '<p style="color:var(--muted);font-size:12px">올린 첨삭 사진과 코멘트는 학생 앱 \'내 기록\'과 학부모 리포트에 보여요.</p><button class="close" id="pc">닫기</button>';
   $("panel").hidden=false;$("pc").onclick=function(){$("panel").hidden=true};
   $("pb").querySelectorAll("[data-j]").forEach(function(box){box.querySelector(".fbo").onclick=function(){form(box,s,s.items[+box.dataset.j])}});
 }
 function form(box,s,x){
   box.innerHTML='<div class="fbx"><div class="row"><label class="up">📷 첨삭한 사진 고르기<input type="file" accept="image/*"></label><img hidden alt="첨삭 사진 미리보기"></div>'+
-    '<textarea placeholder="코멘트 (학생·학부모에게 보여요, 비워도 돼요)">'+esc(x.tc)+'</textarea><div class="row"><button class="save">저장</button><span class="m" style="color:var(--muted);font-size:12px"></span></div></div>';
+    '<div class="row"><label>점수 <input class="sc" type="number" min="0" max="100" inputmode="numeric" value="'+esc(x.score)+'" style="width:72px;font:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 8px"> / 100</label></div><textarea placeholder="코멘트 (학생·학부모에게 보여요, 비워도 돼요)">'+esc(x.tc)+'</textarea><div class="row"><button class="save">저장</button><span class="m" style="color:var(--muted);font-size:12px"></span></div></div>';
   var f=box.querySelector("input"),im=box.querySelector("img"),m=box.querySelector(".m"),b=box.querySelector(".save");
   f.onchange=function(){if(f.files[0]){im.src=URL.createObjectURL(f.files[0]);im.hidden=false}};
   b.onclick=function(){
     b.disabled=true;m.textContent="올리는 중이에요…";
     (f.files[0]?shrink(f.files[0]):Promise.resolve(null)).then(function(img){
-      return fetch(EXEC,{method:"POST",body:JSON.stringify({action:"feedback",adm:adm,row:x.row,name:x.name,comment:box.querySelector("textarea").value.trim(),file:img})}).then(function(r){return r.json()});
+      return fetch(EXEC,{method:"POST",body:JSON.stringify({action:"feedback",adm:adm,row:x.row,name:x.name,comment:box.querySelector("textarea").value.trim(),score:box.querySelector(".sc").value.trim(),file:img})}).then(function(r){return r.json()});
     }).then(function(j){
-      if(!j.ok)throw j;x.fb=j.fb;x.tc=j.tc;x.checked=true;detail(s);
+      if(!j.ok)throw j;x.fb=j.fb;x.tc=j.tc;if(j.score!==undefined){x.score=j.score;x.max=j.score===""?"":"100"}x.checked=true;detail(s);if(D)draw();
     }).catch(function(e){b.disabled=false;m.textContent=(e&&e.msg)||"저장하지 못했어요. 다시 눌러 주세요."});
   };
 }
