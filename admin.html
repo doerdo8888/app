@@ -59,7 +59,7 @@ function show(){var u=get();if(!u){f.hidden=true;ld.hidden=true;s.hidden=false;r
  s.hidden=true;f.hidden=true;ld.hidden=false;var key=(u.match(/admin=([\w-]+)/)||[])[1]||"";
  fetch(EX+"?api=page&args="+encodeURIComponent(JSON.stringify(["",key])),{credentials:"omit"}).then(function(r){return r.json()}).then(function(j){
   if(!j||!j.ok||!j.v||!j.v.html)throw new Error("no page");f.srcdoc=inject(j.v.html);f.hidden=false;ld.hidden=true;
- }).catch(function(){location.replace(u)});}
+ }).catch(function(){ld.innerHTML='<p>전체보기를 불러오지 못했어요.<br><small>인터넷 연결을 확인하고 위 새로고침을 눌러 주세요.</small></p>';});}
 document.getElementById("save").onclick=function(){var v=document.getElementById("link").value.trim();var m=v.match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?admin=[\w-]+/);
  if(!m){var k=v.match(/[0-9a-f]{32}/i);if(k)m=[EX+"?admin="+k[0].toLowerCase()];}
  if(!m){document.getElementById("msg").textContent="링크가 맞지 않아요. 'admin='이 들어간 원장 링크를 통째로 붙여 넣어 주세요.";return}put(m[0]);show();};
