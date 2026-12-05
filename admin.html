@@ -23,6 +23,7 @@ textarea{width:100%;font-size:15px;padding:12px;border:1px solid #cfd5e1;border-
 .pri{display:block;width:100%;margin-top:12px;border:0;border-radius:12px;background:#0F2F7A;color:#fff;font-size:17px;font-weight:700;padding:15px}
 .msg{color:#c0392b;font-size:14px;min-height:20px;margin-top:8px}
 .tip{background:#fff;border-radius:14px;padding:14px 16px;margin-top:18px;font-size:14px;line-height:1.7;color:#3b4660}
+.ld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#5E6B82;font-size:16px;line-height:1.7}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -30,6 +31,7 @@ textarea{width:100%;font-size:15px;padding:12px;border:1px solid #cfd5e1;border-
 <header id="bar"><b>원장 전체보기</b><button id="reload">새로고침</button><button id="reset">링크 바꾸기</button></header>
 <main id="stage">
 <iframe id="frame" title="원장 전체보기" hidden></iframe>
+<div id="ld" class="ld" hidden><p>전체보기를 불러오는 중이에요<br><small>1분쯤 걸릴 수 있어요</small></p></div>
 <div class="setup" id="setup" hidden>
 <h1>원장님 전용 앱 처음 설정</h1>
 <p>원장 전체보기 링크를 아래 칸에 한 번만 붙여 넣어 주세요. 이 휴대폰에만 저장되고, 다음부터는 아이콘만 누르면 바로 열려요.</p>
@@ -50,7 +52,14 @@ if(h.indexOf("u=")===0){var u=decodeURIComponent(h.slice(2));if(RE.test(u))put(u
 else if(/^k=[0-9a-f]{32}$/i.test(h)){put(EX+"?admin="+h.slice(2).toLowerCase());history.replaceState(null,"",location.pathname);}
 var f=document.getElementById("frame"),s=document.getElementById("setup");
 if(h==="reset"){put("");history.replaceState(null,"",location.pathname);}
-function show(){var u=get();if(u){s.hidden=true;f.hidden=true;location.replace(u);}else{f.hidden=true;s.hidden=false;}}
+var SHIM='<script>(function(){var EX="'+EX+'";function mk(s,f){return new Proxy({},{get:function(_,n){if(n==="withSuccessHandler")return function(h){return mk(h,f)};if(n==="withFailureHandler")return function(h){return mk(s,h)};if(n==="withUserObject")return function(){return mk(s,f)};return function(){var a=[].slice.call(arguments);fetch(EX+"?api="+encodeURIComponent(n)+"&args="+encodeURIComponent(JSON.stringify(a))).then(function(r){return r.json()}).then(function(j){if(j&&j.ok){s&&s(j.v)}else{f&&f(new Error(j&&j.err||"error"))}}).catch(function(e){f&&f(e)})}}})}window.google={script:{run:mk(null,null),host:{close:function(){}}}};})();<\/script>';
+function inject(h){var i=h.search(/<head[^>]*>/i);if(i<0)return SHIM+h;var j=h.indexOf(">",i)+1;return h.slice(0,j)+SHIM+h.slice(j);}
+var ld=document.getElementById("ld");
+function show(){var u=get();if(!u){f.hidden=true;ld.hidden=true;s.hidden=false;return}
+ s.hidden=true;f.hidden=true;ld.hidden=false;var key=(u.match(/admin=([\w-]+)/)||[])[1]||"";
+ fetch(EX+"?api=page&args="+encodeURIComponent(JSON.stringify(["",key])),{credentials:"omit"}).then(function(r){return r.json()}).then(function(j){
+  if(!j||!j.ok||!j.v||!j.v.html)throw new Error("no page");f.srcdoc=inject(j.v.html);f.hidden=false;ld.hidden=true;
+ }).catch(function(){location.replace(u)});}
 document.getElementById("save").onclick=function(){var v=document.getElementById("link").value.trim();var m=v.match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?admin=[\w-]+/);
  if(!m){var k=v.match(/[0-9a-f]{32}/i);if(k)m=[EX+"?admin="+k[0].toLowerCase()];}
  if(!m){document.getElementById("msg").textContent="링크가 맞지 않아요. 'admin='이 들어간 원장 링크를 통째로 붙여 넣어 주세요.";return}put(m[0]);show();};

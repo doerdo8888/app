@@ -16,6 +16,15 @@
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function withApp(u) { return u + (u.indexOf("?") < 0 ? "?" : "&") + "app=1"; }
   function $(id) { return document.getElementById(id); }
+  function keyOf(u) { var m = String(u || "").match(/[?&]k=([\w-]+)/); return m ? m[1] : ""; }
+  // 구글 계정이 여러 개인 휴대폰에서도 열리게: 리포트를 쿠키 없이 받아 이 앱 안에서 그림
+  var SHIM = '<script>(function(){var EX="' + EXEC + '";function mk(s,f){return new Proxy({},{get:function(_,n){' +
+    'if(n==="withSuccessHandler")return function(h){return mk(h,f)};if(n==="withFailureHandler")return function(h){return mk(s,h)};' +
+    'if(n==="withUserObject")return function(){return mk(s,f)};return function(){var a=[].slice.call(arguments);' +
+    'fetch(EX+"?api="+encodeURIComponent(n)+"&args="+encodeURIComponent(JSON.stringify(a))).then(function(r){return r.json()})' +
+    '.then(function(j){if(j&&j.ok){s&&s(j.v)}else{f&&f(new Error(j&&j.err||"error"))}}).catch(function(e){f&&f(e)})}}})}' +
+    'window.google={script:{run:mk(null,null),host:{close:function(){}}}};})();<\/script>';
+  function inject(h) { var i = h.search(/<head[^>]*>/i); if (i < 0) return SHIM + h; var j = h.indexOf(">", i) + 1; return h.slice(0, j) + SHIM + h.slice(j); }
 
   document.body.insertAdjacentHTML("beforeend",
     '<header id="bar"><div class="brand">' + esc(B.short) + '</div><div id="kids"></div>' +
@@ -34,11 +43,21 @@
   var frame = $("frame"), loading = $("loading");
   frame.addEventListener("load", function () { loading.hidden = true; });
 
+  var seq = 0;
   function open(url) {
     if (!navigator.onLine) { $("offline").hidden = false; loading.hidden = true; return; }
     $("offline").hidden = true; loading.hidden = false;
-    frame.src = withApp(url);
-    setTimeout(function () { loading.hidden = true; }, 12000);
+    var my = ++seq;
+    var api = EXEC + "?api=page&args=" + encodeURIComponent(JSON.stringify([keyOf(url), ""]));
+    fetch(api, { credentials: "omit" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (my !== seq) return;
+      if (!j || !j.ok || !j.v || !j.v.html) throw new Error("no page");
+      frame.removeAttribute("src"); frame.srcdoc = inject(j.v.html);
+    }).catch(function () {
+      if (my !== seq) return;
+      frame.removeAttribute("srcdoc"); frame.src = withApp(url);
+    });
+    setTimeout(function () { if (my === seq) loading.hidden = true; }, 25000);
   }
   function kids() { return get(KEY, []); }
   function render() {
@@ -75,7 +94,8 @@
 
   window.addEventListener("message", function (e) {
     var o = String(e.origin || "");
-    if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(o)) return;
+    var mine = o === location.origin && e.source === frame.contentWindow;
+    if (!mine && !/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(o)) return;
     var d = e.data || {};
     if (d.type !== "parentReport" || !d.url || !d.name) return;
     if (!/^https:\/\/script\.google\.com\//.test(d.url)) return;
@@ -137,4 +157,3 @@
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {});
 })();
-
